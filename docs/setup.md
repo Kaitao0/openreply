@@ -220,6 +220,20 @@ You do not have to do anything here; OpenReply handles it. It is worth understan
 
 Meta's `/me` returns two IDs. The `id` field is app-scoped. The `user_id` field is the Instagram professional account ID. Webhooks put `user_id` in `entry.id`, and the messaging API keys off `user_id` too. OpenReply stores `user_id`, so a fresh connection matches correctly. If you upgraded from a very old build and an account was stored with the wrong ID, disconnect and reconnect it once.
 
+## Publishing trial reels (optional)
+
+The **Publish Reel** page posts a [trial reel](https://developers.facebook.com/docs/instagram-platform/content-publishing/) (shown only to non-followers) and links a campaign to it. Graduating it to your followers is done in the Instagram app.
+
+1. In the Meta app dashboard, under Instagram, API setup with Instagram login, add the `instagram_business_content_publish` permission. Do this before deploying: the Connect button asks for it. Standard Access is enough for your own account.
+2. In Vercel, Storage, create a Blob store with **public** access, connect it to the project, and include the read-write token so `BLOB_READ_WRITE_TOKEN` is set. Redeploy.
+3. In Settings, click **Reconnect** next to the account to grant the new permission. Do not disconnect: that deletes the account's campaigns and logs.
+
+Vercel Functions only accept 4.5 MB, so the browser uploads straight to Blob and Instagram downloads the file from there. It is deleted after publishing, and the daily `attach-next-reel` cron removes abandoned uploads. Watch the store's quota on the Hobby plan.
+
+Videos need to be MP4 or MOV, at most 300 MB, between 3 seconds and 15 minutes. An MP4 whose index sits at the end is rearranged in the browser first, without re-encoding.
+
+The `attach-next-reel` cron skips reels that already have a campaign, so a reel published from this page is not also picked up by campaigns still waiting for theirs.
+
 ## Test it end to end
 
 1. Make sure the account is a tester and has accepted the invite (Step 6), and the app is published (Step 9).

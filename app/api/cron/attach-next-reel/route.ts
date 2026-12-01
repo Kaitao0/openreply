@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db/client";
 import { getUserMedia, type InstagramMedia } from "@/lib/meta/client";
 import { decryptToken } from "@/lib/meta/oauth";
+import { deleteStaleReelUploads } from "@/lib/reels/storage";
 
 /**
  * Binds "next reel" campaigns to a real post.
@@ -69,6 +70,17 @@ export async function GET(request: NextRequest) {
       continue;
     }
 
+    // A reel that already has a campaign is spoken for — one published from the
+    // dashboard is linked right away, and must not also be picked up by every
+    // other campaign still waiting for its own reel. Campaigns pending in the
+    // same run can still share a new reel.
+    const alreadyBound = await prisma.automation.findMany({
+      where: { postId: { in: reels.map((reel) => reel.id) } },
+      select: { postId: true },
+    });
+    const boundIds = new Set(alreadyBound.map((a) => a.postId));
+    reels = reels.filter((reel) => !boundIds.has(reel.id));
+
     for (const automation of automations) {
       // The "next" reel = the earliest one posted after the campaign was created.
       const nextReel = reels.find(
@@ -88,8 +100,15 @@ export async function GET(request: NextRequest) {
     }
   }
 
+  // Videos uploaded for publishing are deleted right after the reel goes out.
+  // This catches the ones from uploads that were abandoned or failed.
+  const removedUploads = await deleteStaleReelUploads().catch((err) => {
+    console.error("[attach-next-reel] stale upload cleanup failed", err);
+    return 0;
+  });
+
   return NextResponse.json({
     success: true,
-    data: { checked, bound, failedAccounts: failures.length },
+    data: { checked, bound, failedAccounts: failures.length, removedUploads },
   });
 }

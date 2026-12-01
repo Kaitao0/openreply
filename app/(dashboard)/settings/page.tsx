@@ -75,7 +75,7 @@ export default function SettingsPage() {
   }
 
   async function disconnectInstagram(instagramAccountId: string) {
-    if (!confirm("Disconnect Instagram? Campaigns for this account will stop sending DMs.")) {
+    if (!confirm("Disconnect Instagram? This permanently deletes the campaigns and DM logs of this account. To refresh permissions, use Reconnect instead.")) {
       return;
     }
 
@@ -194,6 +194,14 @@ export default function SettingsPage() {
                     · {account.webhookSubscribed ? "Webhook ready" : "Webhook pending"}
                   </p>
                 </div>
+                {/* Re-authorizing updates the token in place and keeps the
+                    campaigns. Disconnecting deletes them. */}
+                <a
+                  href="/api/instagram/connect"
+                  className="inline-flex items-center justify-center rounded border border-border px-4 py-2 text-sm font-medium text-foreground hover:border-border-hover sm:ml-auto"
+                >
+                  Reconnect
+                </a>
                 <button
                   onClick={() => disconnectInstagram(account.id)}
                   disabled={busy === `disconnect:${account.id}`}

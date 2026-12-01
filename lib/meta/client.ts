@@ -711,6 +711,98 @@ export async function getFollowerCountSeries(
   }
 }
 
+// --- Content publishing (trial reels) ------------------------------------
+//
+// Publishing is two-step: create a media container, wait for Instagram to
+// finish processing it, then publish it. Instagram downloads the video and the
+// cover itself, so both must be public URLs — resumable upload is only offered
+// to Facebook Login apps. Requires `instagram_business_content_publish`.
+
+export type MediaContainerStatus =
+  | "IN_PROGRESS"
+  | "FINISHED"
+  | "ERROR"
+  | "EXPIRED"
+  | "PUBLISHED";
+
+/**
+ * Create a trial reel container: a reel shown only to non-followers. `MANUAL`
+ * graduation means it reaches followers only if the owner shares it from the
+ * Instagram app.
+ */
+export async function createTrialReelContainer(
+  accessToken: string,
+  instagramAccountId: string,
+  reel: { videoUrl: string; coverUrl: string; caption: string }
+): Promise<{ id: string }> {
+  const response = await fetch(
+    `${instagramGraphBase()}/${instagramAccountId}/media`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify({
+        media_type: "REELS",
+        video_url: reel.videoUrl,
+        cover_url: reel.coverUrl,
+        caption: reel.caption,
+        trial_params: { graduation_strategy: "MANUAL" },
+      }),
+    }
+  );
+
+  return handleResponse(response);
+}
+
+export async function getMediaContainerStatus(
+  accessToken: string,
+  containerId: string
+): Promise<{ status_code: MediaContainerStatus; status?: string }> {
+  const url = new URL(`${instagramGraphBase()}/${containerId}`);
+  url.searchParams.set("fields", "status_code,status");
+
+  const response = await fetch(url.toString(), {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  return handleResponse(response);
+}
+
+export async function publishMediaContainer(
+  accessToken: string,
+  instagramAccountId: string,
+  containerId: string
+): Promise<{ id: string }> {
+  const response = await fetch(
+    `${instagramGraphBase()}/${instagramAccountId}/media_publish`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify({ creation_id: containerId }),
+    }
+  );
+
+  return handleResponse(response);
+}
+
+export async function getMediaPermalink(
+  accessToken: string,
+  mediaId: string
+): Promise<string | null> {
+  const url = new URL(`${instagramGraphBase()}/${mediaId}`);
+  url.searchParams.set("fields", "permalink");
+
+  const response = await fetch(url.toString(), {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  const data = await handleResponse<{ permalink?: string }>(response);
+  return data.permalink ?? null;
+}
+
 export async function getLongLivedToken(
   shortLivedToken: string
 ): Promise<{ accessToken: string; expiresIn: number }> {
